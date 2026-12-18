@@ -27,6 +27,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST_DIR = join(ROOT, 'dist');
 const MAGIC = Buffer.from('APPLAUNCHER_PACK', 'ascii');
 const ALIGN = 64 * 1024;
+const ALIGN_THRESHOLD = 1024 * 1024;
 
 const outFlag = process.argv.indexOf('--out');
 const OUT_FILE = outFlag === -1 ? join(ROOT, 'webapp.pack') : resolve(process.argv[outFlag + 1]);
@@ -133,9 +134,9 @@ for (const file of files) {
   rawBytes += size;
   const mime = mimeFor(path);
   const compress = shouldCompress(path, size);
-  const offset = position;
 
   if (compress) {
+    const offset = position;
     const data = readFileSync(file);
     const encoded = ZSTD_AVAILABLE
       ? zlib.zstdCompressSync(data, {
@@ -154,11 +155,16 @@ for (const file of files) {
     };
     compressedCount += 1;
   } else {
-    const aligned = alignUp(position, ALIGN);
-    if (aligned > position) {
-      writeSync(out, zeroChunk, 0, aligned - position, position);
-      position = aligned;
+    // Only align large media entries; aligning thousands of small tiles
+    // wastes a lot of space for no benefit with buffered reads.
+    if (size >= ALIGN_THRESHOLD) {
+      const aligned = alignUp(position, ALIGN);
+      if (aligned > position) {
+        writeSync(out, zeroChunk, 0, aligned - position, position);
+        position = aligned;
+      }
     }
+    const offset = position;
     const source = openSync(file, 'r');
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     let readPosition = 0;
@@ -182,6 +188,13 @@ for (const file of files) {
       crc32: checksum,
     };
     storedCount += 1;
+  }
+
+  const entry = entries[path];
+  if (entry.offset + entry.stored !== position) {
+    throw new Error(
+      `internal pack error for ${path}: offset ${entry.offset} + stored ${entry.stored} != ${position}`
+    );
   }
 }
 

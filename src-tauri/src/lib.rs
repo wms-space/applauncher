@@ -88,10 +88,19 @@ pub fn run() {
         .register_uri_scheme_protocol("app", |context, request| {
             let state = context.app_handle().state::<PackState>();
             let pack = state.0.lock().ok().and_then(|guard| guard.clone());
-            match pack {
+            let response = match pack {
                 Some(pack) => pack.serve(&request),
                 None => pack::unavailable(),
+            };
+            if std::env::var_os("APPLAUNCHER_LOG_REQUESTS").is_some() {
+                eprintln!(
+                    "[applauncher] {} {} -> {}",
+                    request.method(),
+                    request.uri(),
+                    response.status()
+                );
             }
+            response
         })
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![open_external])
