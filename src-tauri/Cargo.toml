@@ -1,0 +1,29 @@
+[package]
+name = "applauncher"
+version = "0.1.0"
+description = "A generic cross-platform launcher for static web apps"
+edition = "2021"
+
+[lib]
+name = "applauncher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+open = "5"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zstd = "0.13"
+flate2 = "1"
+percent-encoding = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

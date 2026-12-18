@@ -1,0 +1,8 @@
+node_modules/
+dist/
+webapp.pack
+src-tauri/target/
+src-tauri/gen/
+src-tauri/tauri.generated.conf.json
+src-tauri/.icon-source-hash
+.DS_Store

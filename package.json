@@ -1,0 +1,21 @@
+{
+  "name": "applauncher",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A generic cross-platform launcher for static web apps, built with Tauri 2.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "configure": "node scripts/configure.mjs",
+    "pack": "node scripts/configure.mjs && node scripts/pack.mjs",
+    "predev": "node scripts/configure.mjs",
+    "dev": "tauri dev --config src-tauri/tauri.generated.conf.json",
+    "prebuild": "node scripts/configure.mjs",
+    "build": "tauri build --config src-tauri/tauri.generated.conf.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

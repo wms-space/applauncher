@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AppLauncher demo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --card: #ffffff;
+        --fg: #1f2328;
+        --muted: #667085;
+        --border: rgba(0, 0, 0, 0.08);
+        --accent: #4f46e5;
+        --accent-2: #0d9488;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14171c;
+          --card: #1c2128;
+          --fg: #e6edf3;
+          --muted: #9aa4b2;
+          --border: rgba(255, 255, 255, 0.1);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC",
+          "Noto Sans Thai", sans-serif;
+      }
+      main {
+        width: min(640px, 100%);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 40px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.08);
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      }
+      h1 {
+        margin: 18px 0 8px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 14px;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(127, 127, 127, 0.14);
+        color: var(--fg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-top: 24px;
+      }
+      button,
+      a.button {
+        appearance: none;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 18px;
+        font: inherit;
+        font-weight: 500;
+        color: var(--fg);
+        background: transparent;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: transparent;
+        color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      }
+      ul {
+        margin: 20px 0 0;
+        padding-left: 20px;
+        color: var(--muted);
+        line-height: 1.8;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="badge">AppLauncher</span>
+      <h1>Your static app is running</h1>
+      <p>
+        This page is the bundled demo. Replace everything inside
+        <code>webapp/</code> with your own static site &mdash; HTML, CSS, JS,
+        images and other assets all work as usual.
+      </p>
+      <p>
+        The launcher injects a tiny shell into every HTML page. Try the
+        right-click menu, the keyboard shortcuts, or the external link below.
+      </p>
+      <div class="row">
+        <button id="counter" class="primary" type="button">Clicked 0 times</button>
+        <a class="button" href="https://tauri.app" target="_blank">Open tauri.app</a>
+      </div>
+      <ul>
+        <li>Right-click for a localized context menu</li>
+        <li><code>F5</code> or <code>Ctrl/Cmd + R</code> reloads the page</li>
+        <li><code>Alt + &larr;</code> / <code>Alt + &rarr;</code> navigates history</li>
+        <li>External links open in your default browser</li>
+      </ul>
+    </main>
+    <script>
+      let count = 0;
+      const button = document.getElementById("counter");
+      button.addEventListener("click", () => {
+        count += 1;
+        button.textContent = `Clicked ${count} time${count === 1 ? "" : "s"}`;
+      });
+    </script>
+  </body>
+</html>
