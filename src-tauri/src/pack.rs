@@ -225,7 +225,7 @@ impl Pack {
             }
         };
 
-        build_response(entry, range, body)
+        build_response(&path, entry, range, body)
     }
 
     fn read_entry(
@@ -278,7 +278,12 @@ impl Pack {
     }
 }
 
-fn build_response(entry: &Entry, range: Option<(u64, u64)>, body: Vec<u8>) -> Response<Vec<u8>> {
+fn build_response(
+    path: &str,
+    entry: &Entry,
+    range: Option<(u64, u64)>,
+    body: Vec<u8>,
+) -> Response<Vec<u8>> {
     let total = entry.size;
     let (status, start, end) = match range {
         Some((start, end)) => (StatusCode::PARTIAL_CONTENT, start, end),
@@ -291,7 +296,7 @@ fn build_response(entry: &Entry, range: Option<(u64, u64)>, body: Vec<u8>) -> Re
         .header(header::CONTENT_TYPE, entry.mime.as_str())
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, length)
-        .header(header::CACHE_CONTROL, "no-cache");
+        .header(header::CACHE_CONTROL, cache_control(path));
     if status == StatusCode::PARTIAL_CONTENT {
         builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"));
     }
@@ -299,6 +304,26 @@ fn build_response(entry: &Entry, range: Option<(u64, u64)>, body: Vec<u8>) -> Re
     builder.body(body).unwrap_or_else(|_| {
         error_response(StatusCode::INTERNAL_SERVER_ERROR, "failed to build response")
     })
+}
+
+/// Mirrors the caching policy of a typical static server: versioned PMTiles
+/// archives can be cached forever, entry points and app code must revalidate,
+/// vendor files are stable, everything else gets a short cache.
+fn cache_control(path: &str) -> &'static str {
+    if path.starts_with("data/") && path.ends_with(".pmtiles") {
+        "public, max-age=31536000, immutable"
+    } else if path.ends_with(".html")
+        || path.starts_with("assets/")
+        || path.starts_with("_applauncher/")
+        || path == "data/manifest.json"
+        || path == "data/publish_status.json"
+    {
+        "no-cache"
+    } else if path.starts_with("vendor/") {
+        "public, max-age=86400"
+    } else {
+        "public, max-age=3600"
+    }
 }
 
 fn error_response(status: StatusCode, message: &str) -> Response<Vec<u8>> {
@@ -532,6 +557,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body(), b"<h1>hello</h1>");
         assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-cache");
 
         let response = pack.serve(&request("app://localhost/index.html"));
         assert_eq!(response.status(), StatusCode::OK);
@@ -619,5 +645,25 @@ mod tests {
         assert_eq!(parse_range(Some("bytes=-0"), 100), Err(()));
         assert_eq!(parse_range(Some("bytes=5-1"), 100), Err(()));
         assert_eq!(parse_range(Some("items=0-1"), 100), Err(()));
+    }
+
+    #[test]
+    fn sets_cache_control_by_path() {
+        assert_eq!(cache_control("index.html"), "no-cache");
+        assert_eq!(cache_control("help/page.html"), "no-cache");
+        assert_eq!(cache_control("assets/app.js"), "no-cache");
+        assert_eq!(cache_control("_applauncher/loader.js"), "no-cache");
+        assert_eq!(cache_control("data/manifest.json"), "no-cache");
+        assert_eq!(cache_control("data/publish_status.json"), "no-cache");
+        assert_eq!(
+            cache_control("data/x8_ortho.pmtiles"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            cache_control("vendor/maplibre/maplibre-gl.mjs"),
+            "public, max-age=86400"
+        );
+        assert_eq!(cache_control("data/footprint.geojson"), "public, max-age=3600");
+        assert_eq!(cache_control("favicon.png"), "public, max-age=3600");
     }
 }

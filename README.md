@@ -211,6 +211,7 @@ APPLAUNCHER_DATA=./webapp.pack ./src-tauri/target/release/applauncher
 - 文本类资源（html/js/css/json/geojson/gltf/wasm/svg 等）使用 zstd 压缩（旧 Node 回退 deflate）；
 - 已压缩媒体（jpeg/png/mp4/webm/pdf/tiff/glb/woff2 等）原样存储，支持 Range 请求和 O(1) 随机读取；
 - 大文件（≥ 1 MiB）按 64 KiB 对齐，索引记录 MIME、偏移、大小、压缩方式和 CRC32；
+- `Cache-Control` 按路径设置：PMTiles 长缓存，HTML/应用脚本/manifest 不缓存，vendor 1 天，其余 1 小时；
 - 解压后的条目在内存中缓存（上限 64 MiB）。
 
 当前限制：

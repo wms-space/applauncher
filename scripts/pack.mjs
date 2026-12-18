@@ -44,6 +44,8 @@ const MIME = {
   '.geojson': 'application/geo+json',
   '.gltf': 'model/gltf+json',
   '.glb': 'model/gltf-binary',
+  '.pbf': 'application/x-protobuf',
+  '.pmtiles': 'application/octet-stream',
   '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
   '.xml': 'application/xml',
