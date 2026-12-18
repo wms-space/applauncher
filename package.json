@@ -10,6 +10,7 @@
   "scripts": {
     "configure": "node scripts/configure.mjs",
     "pack": "node scripts/configure.mjs && node scripts/pack.mjs",
+    "dmg:linux": "bash scripts/make-dmg.sh",
     "predev": "node scripts/configure.mjs",
     "dev": "tauri dev --config src-tauri/tauri.generated.conf.json",
     "prebuild": "node scripts/configure.mjs",

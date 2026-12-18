@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AppLauncher demo</title>
+    <title>AppLauncher</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -39,16 +39,16 @@
           "Noto Sans Thai", sans-serif;
       }
       main {
-        width: min(640px, 100%);
+        width: min(560px, 100%);
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 40px;
+        border-radius: 18px;
+        padding: 48px 44px;
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.08);
       }
       .badge {
         display: inline-block;
-        padding: 4px 10px;
+        padding: 4px 12px;
         border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
@@ -57,87 +57,78 @@
         background: linear-gradient(135deg, var(--accent), var(--accent-2));
       }
       h1 {
-        margin: 18px 0 8px;
-        font-size: 30px;
+        margin: 20px 0 10px;
+        font-size: 32px;
         letter-spacing: -0.02em;
       }
       p {
         margin: 0 0 14px;
-        line-height: 1.65;
+        line-height: 1.7;
+      }
+      .lead {
+        font-size: 17px;
+        color: var(--fg);
+      }
+      .body {
         color: var(--muted);
       }
-      code {
-        padding: 2px 6px;
-        border-radius: 6px;
-        background: rgba(127, 127, 127, 0.14);
-        color: var(--fg);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.9em;
-      }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: center;
-        margin-top: 24px;
-      }
-      button,
-      a.button {
-        appearance: none;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 10px 18px;
-        font: inherit;
-        font-weight: 500;
-        color: var(--fg);
-        background: transparent;
-        text-decoration: none;
-        cursor: pointer;
-      }
-      button.primary {
-        border-color: transparent;
-        color: #fff;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      }
-      ul {
-        margin: 20px 0 0;
-        padding-left: 20px;
+      .languages {
+        margin-top: 30px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
         color: var(--muted);
-        line-height: 1.8;
+        font-size: 12px;
+        letter-spacing: 0.08em;
       }
     </style>
   </head>
   <body>
     <main>
       <span class="badge">AppLauncher</span>
-      <h1>Your static app is running</h1>
-      <p>
-        This page is the bundled demo. Replace everything inside
-        <code>webapp/</code> with your own static site &mdash; HTML, CSS, JS,
-        images and other assets all work as usual.
+      <h1 id="title">Welcome</h1>
+      <p id="lead" class="lead">A simple desktop home for your web apps.</p>
+      <p id="body" class="body">
+        Everything runs locally in its own window &mdash; no browser tabs, no server
+        setup. Just open the app and use it.
       </p>
-      <p>
-        The launcher injects a tiny shell into every HTML page. Try the
-        right-click menu, the keyboard shortcuts, or the external link below.
-      </p>
-      <div class="row">
-        <button id="counter" class="primary" type="button">Clicked 0 times</button>
-        <a class="button" href="https://tauri.app" target="_blank">Open tauri.app</a>
-      </div>
-      <ul>
-        <li>Right-click for a localized context menu</li>
-        <li><code>F5</code> or <code>Ctrl/Cmd + R</code> reloads the page</li>
-        <li><code>Alt + &larr;</code> / <code>Alt + &rarr;</code> navigates history</li>
-        <li>External links open in your default browser</li>
-      </ul>
+      <div class="languages" id="footer">Works offline</div>
     </main>
     <script>
-      let count = 0;
-      const button = document.getElementById("counter");
-      button.addEventListener("click", () => {
-        count += 1;
-        button.textContent = `Clicked ${count} time${count === 1 ? "" : "s"}`;
-      });
+      const copy = {
+        en: {
+          title: "Welcome",
+          lead: "A simple desktop home for your web apps.",
+          body: "Everything runs locally in its own window — no browser tabs, no server setup. Just open the app and use it.",
+          footer: "Works offline",
+        },
+        zh: {
+          title: "欢迎使用",
+          lead: "你的 Web 应用的桌面之家。",
+          body: "一切都在本地独立窗口中运行，不需要浏览器标签页，也不需要配置服务器。打开应用即可使用。",
+          footer: "离线可用",
+        },
+        th: {
+          title: "ยินดีต้อนรับ",
+          lead: "เดสก์ท็อปที่เรียบง่ายสำหรับเว็บแอปของคุณ",
+          body: "ทุกอย่างทำงานในหน้าต่างของตัวเองบนเครื่องนี้ ไม่ต้องใช้แท็บเบราว์เซอร์หรือตั้งค่าเซิร์ฟเวอร์ เพียงเปิดแอปแล้วใช้งานได้เลย",
+          footer: "ใช้งานได้แบบออฟไลน์",
+        },
+      };
+      const tag = (
+        navigator.languages?.[0] ||
+        navigator.language ||
+        "en"
+      ).toLowerCase();
+      const language = tag.startsWith("zh")
+        ? "zh"
+        : tag.startsWith("th")
+          ? "th"
+          : "en";
+      document.documentElement.lang = language;
+      document.getElementById("title").textContent = copy[language].title;
+      document.getElementById("lead").textContent = copy[language].lead;
+      document.getElementById("body").textContent = copy[language].body;
+      document.getElementById("footer").textContent = copy[language].footer;
     </script>
   </body>
 </html>

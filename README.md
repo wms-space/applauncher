@@ -112,6 +112,37 @@ Tauri 依赖目标平台的系统库和 WebView，因此交叉编译能力有限
 
 因此实际发布建议在各自平台上构建，或使用 CI 矩阵（例如 GitHub Actions 上的 `tauri-apps/tauri-action`）。本项目自身的代码没有平台专属逻辑（只有 Linux 图形兼容回退使用条件编译），限制主要来自 Tauri / WebView 工具链。
 
+## 在 Linux 上重建 macOS DMG
+
+Tauri 自带的 `--bundles dmg` 只能在 macOS 上运行（依赖 `hdiutil`）。如果你已经有 macOS 上构建好的 `.app`（例如从 GitHub Actions 产物下载），可以在 Linux 上重新生成 DMG。
+
+一次性准备：
+
+```bash
+sudo apt install hfsprogs cmake g++ zlib1g-dev
+git clone https://github.com/mozilla/libdmg-hfsplus
+cd libdmg-hfsplus
+cmake . && make && sudo make install
+```
+
+使用：
+
+```bash
+# 输出到 AppLauncher.dmg（与 .app 同目录）
+npm run dmg:linux -- /path/to/AppLauncher.app
+
+# 指定输出路径和卷名
+npm run dmg:linux -- /path/to/AppLauncher.app -o dist/AppLauncher.dmg -n "AppLauncher"
+```
+
+脚本会创建 HFS+ 镜像，写入 `.app` 和 `Applications` 快捷方式，再用 `libdmg-hfsplus` 压缩成 UDIF DMG，并保留可执行权限。工具也可通过 `MKFS_HFSPLUS`、`HFSPLUS`、`DMG_TOOL` 环境变量指向本地构建。
+
+注意：
+
+- 这一步只能重建 DMG 容器，**不能编译 macOS 二进制**（必须在 macOS 上构建）。
+- 生成的 DMG 未签名/未公证；正式分发请在 macOS 上完成签名和公证。
+- 如果只需要一个便携版，也可以直接把 `.app` 压缩成 zip。
+
 ## 配置：`app.config.json`
 
 | 字段 | 默认值 | 说明 |
@@ -205,6 +236,7 @@ applauncher/
 ├─ webapp/                      你的静态应用（替换示例即可）
 ├─ scripts/configure.mjs        构建前处理脚本
 ├─ scripts/pack.mjs             生成可选的外部数据包 webapp.pack
+├─ scripts/make-dmg.sh          在 Linux 上从 .app 重建 macOS DMG
 ├─ src-tauri/
 │  ├─ src/lib.rs                open_external 命令、窗口状态插件
 │  ├─ src/main.rs
