@@ -291,7 +291,10 @@ const tauriConfig = {
         maximized: win.maximized,
         center: win.center,
         dragDropEnabled: false,
-        zoomHotkeysEnabled: true,
+        // Page zoom hotkeys are disabled: on macOS trackpad pinch they call
+        // plugin:webview|set_webview_zoom (blocked by the default ACL) and
+        // they also conflict with map/drawing pinch-to-zoom.
+        zoomHotkeysEnabled: false,
       },
     ],
   },
