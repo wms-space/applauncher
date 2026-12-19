@@ -24,9 +24,9 @@ fn apply_linux_graphics_compat() {
     }
 }
 
-/// Looks for an external pack next to the executable (or the AppImage), in the
-/// Tauri resource directory, or at the path given by `APPLAUNCHER_DATA`.
-fn locate_pack(app: &tauri::AppHandle) -> Option<PathBuf> {
+/// Looks for an external pack before Tauri is initialized. Used to apply the
+/// pack's identifier to the app config.
+fn locate_pack_early() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
 
     if let Some(value) = std::env::var_os("APPLAUNCHER_DATA") {
@@ -51,16 +51,33 @@ fn locate_pack(app: &tauri::AppHandle) -> Option<PathBuf> {
         }
     }
 
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join("webapp.pack"));
-    }
-
     #[cfg(debug_assertions)]
     if let Ok(current_dir) = std::env::current_dir() {
         candidates.push(current_dir.join("webapp.pack"));
     }
 
     candidates.into_iter().find(|path| path.is_file())
+}
+
+/// Looks for an external pack next to the executable (or the AppImage), at the
+/// path given by `APPLAUNCHER_DATA`, or in the Tauri resource directory.
+fn locate_pack(app: &tauri::AppHandle) -> Option<PathBuf> {
+    locate_pack_early().or_else(|| {
+        app.path()
+            .resource_dir()
+            .ok()
+            .map(|dir| dir.join("webapp.pack"))
+            .filter(|path| path.is_file())
+    })
+}
+
+/// Same rules Tauri applies to bundle identifiers.
+fn is_valid_identifier(value: &str) -> bool {
+    value.split('.').count() >= 2
+        && value.split('.').all(|part| !part.is_empty())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
 /// Opens an external URL in the user's default browser.
@@ -82,6 +99,26 @@ fn open_external(url: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     apply_linux_graphics_compat();
+
+    let mut context = tauri::generate_context!();
+    if let Some(path) = locate_pack_early() {
+        match pack::Pack::open(&path) {
+            Ok(loaded) => {
+                if let Some(identifier) = loaded.identifier.as_deref() {
+                    if is_valid_identifier(identifier) {
+                        // Runtime identity override: the launcher is compiled
+                        // once with a placeholder identifier, the pack decides
+                        // the actual app identity (data/cache dirs, window
+                        // state, WebView profile, ...).
+                        context.config_mut().identifier = identifier.to_owned();
+                    } else {
+                        eprintln!("[applauncher] ignoring invalid pack identifier: {identifier}");
+                    }
+                }
+            }
+            Err(error) => eprintln!("[applauncher] ignoring {}: {error}", path.display()),
+        }
+    }
 
     tauri::Builder::default()
         .manage(PackState(Mutex::new(None)))
@@ -117,6 +154,18 @@ pub fn run() {
                         let loaded = Arc::new(loaded);
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.set_title(&loaded.name);
+                            if let Some(icon_path) = &loaded.icon {
+                                if let Some(bytes) = loaded.read_file(icon_path) {
+                                    match tauri::image::Image::from_bytes(&bytes) {
+                                        Ok(image) => {
+                                            let _ = window.set_icon(image);
+                                        }
+                                        Err(error) => eprintln!(
+                                            "[applauncher] invalid window icon: {error}"
+                                        ),
+                                    }
+                                }
+                            }
                             match pack::app_url(&loaded.entry) {
                                 Ok(url) => {
                                     *app.state::<PackState>().0.lock().expect("pack state poisoned") =
@@ -147,6 +196,6 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running the application");
 }

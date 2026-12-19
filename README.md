@@ -196,7 +196,7 @@ npm run pack     # 生成 dist/，再打包为项目根目录的 webapp.pack
 3. Tauri 资源目录；
 4. 调试构建下的当前工作目录。
 
-找到并校验成功后，窗口会导航到 `app://localhost/<entry>`，由自定义 Tauri 协议直接提供资源；找不到时保持原来的内嵌页面。
+找到并校验成功后，窗口会导航到 `app://localhost/<entry>`，由自定义 Tauri 协议直接提供资源；找不到时保持原来的内嵌页面。pack 中的 `identifier` 会在 Tauri 初始化前覆盖应用标识，从而隔离各工程的 WebView 数据、缓存和窗口状态；`name`、`icon` 分别用于窗口标题和图标。
 
 ```bash
 APPLAUNCHER_DATA=./webapp.pack ./src-tauri/target/release/applauncher
@@ -218,7 +218,6 @@ APPLAUNCHER_DATA=./webapp.pack ./src-tauri/target/release/applauncher
 
 - 自定义协议在 Linux 上可能无法被 GStreamer 识别，视频/音频播放需要后续做按需缓存提取的兼容处理；
 - 协议处理是同步的，超大 Range 请求会占用 WebView 线程；
-- 目前只应用了入口页和窗口标题，payload 中的图标等元数据尚未接入；
 - payload 未签名：能修改 `webapp.pack` 的人即可在应用权限内执行代码，正式分发建议加签名校验。
 
 读取器的单元测试：

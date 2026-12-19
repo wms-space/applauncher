@@ -50,6 +50,8 @@ pub struct Pack {
     pub entry: String,
     pub name: String,
     pub version: String,
+    pub identifier: Option<String>,
+    pub icon: Option<String>,
     cache: Mutex<Cache>,
 }
 
@@ -59,6 +61,10 @@ struct Index {
     name: String,
     #[serde(default = "default_version", rename = "appVersion")]
     app_version: String,
+    #[serde(default)]
+    identifier: Option<String>,
+    #[serde(default)]
+    icon: Option<String>,
     entry: String,
     entries: HashMap<String, IndexEntry>,
 }
@@ -171,8 +177,18 @@ impl Pack {
             entry: index.entry,
             name: index.name,
             version: index.app_version,
+            identifier: index.identifier,
+            icon: index.icon,
             cache: Mutex::new(Cache::default()),
         })
+    }
+
+    /// Reads a whole entry (decompressed). Used for small metadata assets
+    /// such as the window icon.
+    pub fn read_file(&self, path: &str) -> Option<Vec<u8>> {
+        let entry = self.entries.get(path)?;
+        let length = usize::try_from(entry.size).ok()?;
+        self.read_entry(path, entry, 0, length).ok()
     }
 
     pub fn serve(&self, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
@@ -489,6 +505,7 @@ mod tests {
             encoder.write_all(&text).unwrap();
             encoder.finish().unwrap()
         };
+        let icon = b"\x89PNG\r\n\x1a\nfake-icon";
 
         let mut data = Vec::new();
         let html_offset = 0u64;
@@ -497,12 +514,16 @@ mod tests {
         data.extend_from_slice(&json_zstd);
         let text_offset = data.len() as u64;
         data.extend_from_slice(&text_deflate);
+        let icon_offset = data.len() as u64;
+        data.extend_from_slice(icon);
 
         let index = serde_json::json!({
             "format": "applauncher-pack",
             "version": 1,
             "name": "Test App",
             "appVersion": "9.9.9",
+            "identifier": "com.example.test",
+            "icon": "_applauncher/icon.png",
             "entry": "index.html",
             "entries": {
                 "index.html": {
@@ -525,6 +546,13 @@ mod tests {
                     "size": text.len(),
                     "stored": text_deflate.len(),
                     "method": "deflate"
+                },
+                "_applauncher/icon.png": {
+                    "mime": "image/png",
+                    "offset": icon_offset,
+                    "size": icon.len(),
+                    "stored": icon.len(),
+                    "method": "store"
                 }
             }
         });
@@ -552,6 +580,12 @@ mod tests {
         assert_eq!(pack.name, "Test App");
         assert_eq!(pack.version, "9.9.9");
         assert_eq!(pack.entry, "index.html");
+        assert_eq!(pack.identifier.as_deref(), Some("com.example.test"));
+        assert_eq!(pack.icon.as_deref(), Some("_applauncher/icon.png"));
+        assert_eq!(
+            pack.read_file("_applauncher/icon.png").as_deref(),
+            Some(&b"\x89PNG\r\n\x1a\nfake-icon"[..])
+        );
 
         let response = pack.serve(&request("app://localhost/"));
         assert_eq!(response.status(), StatusCode::OK);

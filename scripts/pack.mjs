@@ -11,7 +11,9 @@
  */
 import {
   closeSync,
+  copyFileSync,
   existsSync,
+  mkdirSync,
   openSync,
   readFileSync,
   readSync,
@@ -20,6 +22,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
@@ -113,6 +116,13 @@ function alignUp(value, alignment) {
   return Math.ceil(value / alignment) * alignment;
 }
 
+function resolveInputPath(value) {
+  let input = value;
+  if (input === '~') input = homedir();
+  else if (input.startsWith('~/') || input.startsWith('~\\')) input = join(homedir(), input.slice(2));
+  return resolve(ROOT, input);
+}
+
 if (!existsSync(DIST_DIR) || !statSync(DIST_DIR).isDirectory()) {
   console.error('[pack] dist/ not found. Run `npm run configure` first.');
   process.exit(1);
@@ -120,6 +130,19 @@ if (!existsSync(DIST_DIR) || !statSync(DIST_DIR).isDirectory()) {
 
 const appConfig = JSON.parse(readFileSync(join(ROOT, 'app.config.json'), 'utf8'));
 const entryPage = appConfig.entry || 'index.html';
+
+// Include the launcher icon so the runtime can set the window/taskbar icon.
+let iconEntry = null;
+if (appConfig.icon) {
+  const iconSource = resolveInputPath(appConfig.icon);
+  if (existsSync(iconSource) && extname(iconSource).toLowerCase() === '.png') {
+    const target = join(DIST_DIR, '_applauncher', 'icon.png');
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(iconSource, target);
+    iconEntry = '_applauncher/icon.png';
+  }
+}
+
 const files = [...walk(DIST_DIR)].sort();
 
 const out = openSync(OUT_FILE, 'w');
@@ -205,6 +228,8 @@ const index = {
   version: 1,
   name: appConfig.name,
   appVersion: appConfig.version,
+  identifier: appConfig.identifier,
+  icon: iconEntry,
   entry: entryPage,
   entries,
 };
