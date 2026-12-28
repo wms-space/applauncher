@@ -167,6 +167,23 @@ npm run dmg:linux -- /path/to/AppLauncher.app -o dist/AppLauncher.dmg -n "AppLau
 
 > `name`、`version`、`identifier`、`entry` 等值会写入 `src-tauri/tauri.generated.conf.json`，并覆盖 `src-tauri/tauri.conf.json` 中的默认值。请以 `app.config.json` 为准。
 
+## 多工程配置：`projects.json`
+
+多个项目复用同一个通用 launcher 时，用 `projects.json` 集中描述每个项目；打包时由它生成各自的 `app.config.json`，无需改 CI 工作流。
+
+| 字段 | 说明 |
+| --- | --- |
+| `name` | 应用名、窗口标题、安装包和 `.app` 名称 |
+| `identifier` | 反向域名标识；运行时由 pack 覆盖，用于隔离 WebView 数据目录和窗口状态 |
+| `path` | 静态网页目录（`webDir`） |
+| `entry` | 默认加载的入口页，相对 `path`（如 `Tower_Inspection_Report_Bilingual.html`） |
+| `icon` | 图标源文件（项目内相对路径），同时用于 `.icns` / `.ico` 和运行时窗口图标 |
+| `version` | 应用版本号 |
+| `language` | Shell 语言：`auto` / `zh` / `en` / `th` |
+| `upload_path` | Google Drive 中的目标目录 |
+
+图标资源约定放在 `assets/projects/<slug>.png`，并用 `tauri icon` 生成 `assets/projects/<slug>/icon.icns` 与 `icon.ico`。
+
 ## 多语言
 
 加载器 UI 的语言按以下顺序确定：
