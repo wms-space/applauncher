@@ -32,6 +32,8 @@
       errorMessage: 'The application ran into an unexpected error.',
       details: 'Details',
       close: 'Close',
+      version: 'Version',
+      released: 'Released',
     },
     zh: {
       menuLabel: '应用菜单',
@@ -44,6 +46,8 @@
       errorMessage: '应用遇到了意外错误。',
       details: '详情',
       close: '关闭',
+      version: '版本',
+      released: '发布',
     },
     th: {
       menuLabel: 'เมนูแอป',
@@ -56,6 +60,8 @@
       errorMessage: 'แอปพลิเคชันเกิดข้อผิดพลาดที่ไม่คาดคิด',
       details: 'รายละเอียด',
       close: 'ปิด',
+      version: 'เวอร์ชัน',
+      released: 'เผยแพร่',
     },
   };
 
@@ -176,6 +182,22 @@
       height: 1px;
       margin: 5px 8px;
       background: var(--al-border);
+    }
+    .menu .menu-meta {
+      padding: 6px 10px 4px;
+      color: var(--al-muted);
+      font-size: 11px;
+      line-height: 1.55;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .menu .menu-meta .name {
+      display: block;
+      color: var(--al-fg);
+      font-size: 12px;
+      font-weight: 600;
+      max-width: 260px;
+      white-space: normal;
     }
 
     .panel {
@@ -376,6 +398,42 @@
   separator.setAttribute('role', 'separator');
 
   menu.append(backItem, forwardItem, reloadItem, separator, copyItem, selectAllItem);
+
+  function formatBuildTime(value) {
+    if (typeof value !== 'string' || value === '') return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const pad = (part) => String(part).padStart(2, '0');
+    return (
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+      `${pad(date.getHours())}:${pad(date.getMinutes())}`
+    );
+  }
+
+  const metaParts = [];
+  if (config.version) metaParts.push(`${t('version')} ${config.version}`);
+  const builtAt = formatBuildTime(config.builtAt);
+  if (builtAt) metaParts.push(`${t('released')} ${builtAt}`);
+  if (config.name || metaParts.length > 0) {
+    const metaSeparator = document.createElement('div');
+    metaSeparator.className = 'separator';
+    metaSeparator.setAttribute('role', 'separator');
+    const meta = document.createElement('div');
+    meta.className = 'menu-meta';
+    if (config.name) {
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = config.name;
+      meta.appendChild(name);
+    }
+    if (metaParts.length > 0) {
+      const info = document.createElement('span');
+      info.className = 'info';
+      info.textContent = metaParts.join(' · ');
+      meta.appendChild(info);
+    }
+    menu.append(metaSeparator, meta);
+  }
 
   function hideMenu() {
     if (menu.hidden) return;

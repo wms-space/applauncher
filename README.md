@@ -269,7 +269,7 @@ applauncher/
 
 注入到每个 HTML 页面（`<body>` 结束前）的 `loader.js` 会：
 
-- 提供本地化的右键菜单：后退、前进、重新加载、复制、全选；
+- 提供本地化的右键菜单：后退、前进、重新加载、复制、全选；菜单底部显示应用名称、版本号和发布时间（由 `configure` 写入 `/_applauncher/config.js`）；
 - 支持快捷键：`F5` / `Ctrl+R` / `⌘R` 重新加载，`Alt+←` / `Alt+→` 前进后退，`⌘[` / `⌘]`（macOS）；
 - 拦截外部链接（`http`、`https`、`mailto`），交给系统浏览器打开；
 - 对未捕获的异常和 Promise rejection 显示可关闭的错误面板（可配置关闭）；

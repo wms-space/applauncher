@@ -255,6 +255,8 @@ cpSync(join(SHELL_DIR, 'loader.js'), join(SHELL_OUT_DIR, 'loader.js'));
 
 const runtimeConfig = {
   name: config.name,
+  version: config.version,
+  builtAt: new Date().toISOString(),
   language: config.language,
   contextMenu: config.contextMenu,
   errorOverlay: config.errorOverlay,
