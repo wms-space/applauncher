@@ -207,8 +207,17 @@ impl Pack {
             path = self.entry.clone();
         }
 
-        let Some(entry) = self.entries.get(&path) else {
-            return error_response(StatusCode::NOT_FOUND, "asset not found");
+        // Like a static file server, a directory URL such as `/report/` serves
+        // the `index.html` inside it.
+        let (entry_path, entry) = match self.entries.get_key_value(&path) {
+            Some((key, entry)) => (key.clone(), entry),
+            None => {
+                let candidate = format!("{path}/index.html");
+                match self.entries.get_key_value(&candidate) {
+                    Some((key, entry)) => (key.clone(), entry),
+                    None => return error_response(StatusCode::NOT_FOUND, "asset not found"),
+                }
+            }
         };
 
         let range_header = request
@@ -229,10 +238,10 @@ impl Pack {
         let body = if is_head {
             Vec::new()
         } else {
-            match self.read_entry(&path, entry, start, length) {
+            match self.read_entry(&entry_path, entry, start, length) {
                 Ok(body) => body,
                 Err(error) => {
-                    eprintln!("[applauncher] failed to read {path}: {error}");
+                    eprintln!("[applauncher] failed to read {entry_path}: {error}");
                     return error_response(
                         StatusCode::INTERNAL_SERVER_ERROR,
                         "failed to read asset",
@@ -241,7 +250,7 @@ impl Pack {
             }
         };
 
-        build_response(&path, entry, range, body)
+        build_response(&entry_path, entry, range, body)
     }
 
     fn read_entry(
@@ -506,6 +515,7 @@ mod tests {
             encoder.finish().unwrap()
         };
         let icon = b"\x89PNG\r\n\x1a\nfake-icon";
+        let report = b"<h1>report</h1>";
 
         let mut data = Vec::new();
         let html_offset = 0u64;
@@ -516,6 +526,8 @@ mod tests {
         data.extend_from_slice(&text_deflate);
         let icon_offset = data.len() as u64;
         data.extend_from_slice(icon);
+        let report_offset = data.len() as u64;
+        data.extend_from_slice(report);
 
         let index = serde_json::json!({
             "format": "applauncher-pack",
@@ -552,6 +564,13 @@ mod tests {
                     "offset": icon_offset,
                     "size": icon.len(),
                     "stored": icon.len(),
+                    "method": "store"
+                },
+                "report/index.html": {
+                    "mime": "text/html",
+                    "offset": report_offset,
+                    "size": report.len(),
+                    "stored": report.len(),
                     "method": "store"
                 }
             }
@@ -661,6 +680,16 @@ mod tests {
 
         let missing = pack.serve(&request("app://localhost/nope.txt"));
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        // Directory URLs serve the index.html inside them, like a static server.
+        for uri in ["app://localhost/report/", "app://localhost/report"] {
+            let response = pack.serve(&request(uri));
+            assert_eq!(response.status(), StatusCode::OK, "{uri}");
+            assert_eq!(response.body(), b"<h1>report</h1>", "{uri}");
+        }
+
+        let missing_dir = pack.serve(&request("app://localhost/missing/"));
+        assert_eq!(missing_dir.status(), StatusCode::NOT_FOUND);
 
         let traversal = pack.serve(&request("app://localhost/../secret"));
         assert_eq!(traversal.status(), StatusCode::BAD_REQUEST);
