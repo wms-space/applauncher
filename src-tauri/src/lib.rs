@@ -48,6 +48,12 @@ fn locate_pack_early() -> Option<PathBuf> {
     if let Ok(executable) = std::env::current_exe() {
         if let Some(parent) = executable.parent() {
             candidates.push(parent.join("webapp.pack"));
+            // macOS .app bundle: Contents/MacOS/app -> Contents/Resources/webapp.pack
+            #[cfg(target_os = "macos")]
+            candidates.push(parent.join("../Resources/webapp.pack"));
+            // Linux installed bundle: /usr/bin/app -> /usr/lib/<name>/webapp.pack
+            #[cfg(target_os = "linux")]
+            candidates.push(parent.join("../lib/AppLauncher/webapp.pack"));
         }
     }
 
@@ -57,6 +63,23 @@ fn locate_pack_early() -> Option<PathBuf> {
     }
 
     candidates.into_iter().find(|path| path.is_file())
+}
+
+/// The page configured for the main window (used when no external pack exists).
+fn configured_entry(app: &tauri::AppHandle) -> String {
+    use tauri::WebviewUrl;
+
+    app.config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .or_else(|| app.config().app.windows.first())
+        .map(|window| match &window.url {
+            WebviewUrl::App(path) => path.to_string_lossy().replace('\\', "/"),
+            _ => "index.html".to_owned(),
+        })
+        .unwrap_or_else(|| "index.html".to_owned())
 }
 
 /// Looks for an external pack next to the executable (or the AppImage), at the
@@ -127,7 +150,14 @@ pub fn run() {
             let pack = state.0.lock().ok().and_then(|guard| guard.clone());
             let response = match pack {
                 Some(pack) => pack.serve(&request),
-                None => pack::unavailable(),
+                None => {
+                    let entry = configured_entry(context.app_handle());
+                    pack::serve_embedded(
+                        &context.app_handle().asset_resolver(),
+                        &request,
+                        &entry,
+                    )
+                }
             };
             if std::env::var_os("APPLAUNCHER_LOG_REQUESTS").is_some() {
                 eprintln!(
@@ -142,6 +172,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![open_external])
         .setup(|app| {
+            let mut pack_loaded = false;
             if let Some(path) = locate_pack(app.handle()) {
                 match pack::Pack::open(&path) {
                     Ok(loaded) => {
@@ -170,6 +201,7 @@ pub fn run() {
                                 Ok(url) => {
                                     *app.state::<PackState>().0.lock().expect("pack state poisoned") =
                                         Some(loaded);
+                                    pack_loaded = true;
                                     if let Err(error) = window.navigate(url) {
                                         eprintln!("[applauncher] navigation failed: {error}");
                                     }
@@ -185,6 +217,23 @@ pub fn run() {
                             "[applauncher] ignoring {}: {error}",
                             path.display()
                         );
+                    }
+                }
+            }
+
+            // Without an external pack, serve the embedded assets through the
+            // same `app://` protocol so Range requests and directory indexes
+            // behave identically to pack mode.
+            if !pack_loaded {
+                if let Some(window) = app.get_webview_window("main") {
+                    let entry = configured_entry(app.handle());
+                    match pack::app_url(&entry) {
+                        Ok(url) => {
+                            if let Err(error) = window.navigate(url) {
+                                eprintln!("[applauncher] navigation failed: {error}");
+                            }
+                        }
+                        Err(error) => eprintln!("[applauncher] invalid entry URL: {error}"),
                     }
                 }
             }

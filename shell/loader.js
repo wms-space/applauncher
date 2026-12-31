@@ -582,15 +582,18 @@
       return;
     }
     const scheme = url.protocol;
-    if (scheme !== 'http:' && scheme !== 'https:' && scheme !== 'mailto:') return;
-
-    if (scheme !== 'mailto:' && url.origin === window.location.origin) {
-      if (anchor.target === '_blank') {
+    const isInternal =
+      url.protocol === window.location.protocol && url.host === window.location.host;
+    if (isInternal) {
+      // The desktop shell has no browser tabs, so `target="_blank"` on an
+      // in-app link (e.g. a link to /report/) must stay in the same window.
+      if (anchor.target && anchor.target !== '_self') {
         event.preventDefault();
         window.location.assign(url.href);
       }
       return;
     }
+    if (scheme !== 'http:' && scheme !== 'https:' && scheme !== 'mailto:') return;
 
     const invoke =
       window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

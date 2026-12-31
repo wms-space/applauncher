@@ -230,7 +230,8 @@ APPLAUNCHER_DATA=./webapp.pack ./src-tauri/target/release/applauncher
 - 大文件（≥ 1 MiB）按 64 KiB 对齐，索引记录 MIME、偏移、大小、压缩方式和 CRC32；
 - `Cache-Control` 按路径设置：PMTiles 长缓存，HTML/应用脚本/manifest 不缓存，vendor 1 天，其余 1 小时；
 - 解压后的条目在内存中缓存（上限 64 MiB）；
-- 与静态服务器一致，目录 URL（如 `/report/`）会返回其中的 `index.html`。
+- 与静态服务器一致，目录 URL（如 `/report/`）会返回其中的 `index.html`；
+- 没有外部 pack 时，内嵌资源也通过同一个 `app://` 协议提供，Range 请求、目录索引和缓存策略与 pack 模式一致。
 
 当前限制：
 

@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde::Deserialize;
 use tauri::http::{header, Request, Response, StatusCode};
+use tauri::{AssetResolver, Runtime};
 
 const MAGIC: &[u8; 16] = b"APPLAUNCHER_PACK";
 const TRAILER_LEN: u64 = 24;
@@ -368,9 +369,81 @@ fn range_not_satisfiable(size: u64) -> Response<Vec<u8>> {
         .unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
-/// Used when no pack was found: the embedded assets are used instead.
+/// Used when no pack was found and the embedded assets cannot be resolved.
 pub fn unavailable() -> Response<Vec<u8>> {
-    error_response(StatusCode::NOT_FOUND, "no web app pack loaded")
+    error_response(StatusCode::NOT_FOUND, "asset not found")
+}
+
+/// Serves the web assets embedded at compile time through the same protocol as
+/// the pack, so Range requests, directory indexes and cache headers behave the
+/// same in embedded and pack modes.
+pub fn serve_embedded<R: Runtime>(
+    resolver: &AssetResolver<R>,
+    request: &Request<Vec<u8>>,
+    entry: &str,
+) -> Response<Vec<u8>> {
+    let is_head = request.method() == tauri::http::Method::HEAD;
+    if request.method() != tauri::http::Method::GET && !is_head {
+        return error_response(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
+    }
+
+    let Some(decoded) = percent_decode(request.uri().path()) else {
+        return error_response(StatusCode::BAD_REQUEST, "invalid path encoding");
+    };
+    let Some(mut path) = normalize_path(&decoded) else {
+        return error_response(StatusCode::BAD_REQUEST, "invalid path");
+    };
+    if path.is_empty() {
+        path = entry.to_owned();
+    }
+
+    // `AssetResolver::get` already handles `name/index.html` and the
+    // `index.html` fallback.
+    let Some(asset) = resolver.get(path.clone()) else {
+        return error_response(StatusCode::NOT_FOUND, "asset not found");
+    };
+    let size = asset.bytes.len() as u64;
+
+    let range_header = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let range = match parse_range(range_header, size) {
+        Ok(range) => range,
+        Err(()) => return range_not_satisfiable(size),
+    };
+
+    let (start, end) = range.unwrap_or((0, size.saturating_sub(1)));
+    let length = if size == 0 { 0 } else { end - start + 1 };
+    let Ok(length_usize) = usize::try_from(length) else {
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, "asset is too large");
+    };
+    let body = if is_head || size == 0 {
+        Vec::new()
+    } else {
+        let start_usize = start as usize;
+        asset.bytes[start_usize..start_usize + length_usize].to_vec()
+    };
+
+    let (status, content_range) = match range {
+        Some((start, end)) => (
+            StatusCode::PARTIAL_CONTENT,
+            Some(format!("bytes {start}-{end}/{size}")),
+        ),
+        None => (StatusCode::OK, None),
+    };
+    let mut builder = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, asset.mime_type.as_str())
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, length)
+        .header(header::CACHE_CONTROL, cache_control(&path));
+    if let Some(value) = content_range {
+        builder = builder.header(header::CONTENT_RANGE, value);
+    }
+    builder.body(body).unwrap_or_else(|_| {
+        error_response(StatusCode::INTERNAL_SERVER_ERROR, "failed to build response")
+    })
 }
 
 /// Builds the platform-specific URL that maps to the registered `app` scheme.
